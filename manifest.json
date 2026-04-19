@@ -1,0 +1,88 @@
+{
+  "manifest_version": 3,
+  "name": "TradingView Enhancer",
+  "version": "2.3.0",
+  "description": "NSE Grid: NIFTY & BANKNIFTY multi-chart with interval shortcuts.",
+
+  "permissions": [
+    "scripting",
+    "tabs",
+    "activeTab",
+    "windows",
+    "storage",
+    "declarativeNetRequest"
+  ],
+
+  "host_permissions": [
+    "https://*.tradingview.com/*",
+    "https://s3.tradingview.com/*"
+  ],
+
+  "background": {
+    "service_worker": "background.js"
+  },
+
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*.tradingview.com/*",
+        "https://s3.tradingview.com/*"
+      ],
+      "js": ["js/tv-main-world.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.tradingview.com/*",
+        "https://s3.tradingview.com/*"
+      ],
+      "js": ["js/watermark-remover.js", "js/ad-remover.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": ["https://*.tradingview.com/*"],
+      "js": ["content.js", "intervals.js"],
+      "run_at": "document_idle"
+    }
+  ],
+
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16":  "icons/icon16.png",
+      "48":  "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+
+  "icons": {
+    "16":  "icons/icon16.png",
+    "48":  "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "ruleset_headers", "enabled": true, "path": "rules.json" }
+    ]
+  },
+
+  "sandbox": {
+    "pages": ["sandboxed-grid.html"]
+  },
+
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self';",
+    "sandbox": "sandbox allow-scripts allow-forms allow-popups allow-modals; script-src 'self' 'unsafe-inline' 'unsafe-eval'; connect-src * ws: wss:; frame-src *; img-src * data: blob:; style-src * 'unsafe-inline'; font-src *;"
+  },
+
+  "web_accessible_resources": [
+    {
+      "resources": ["grid-launcher.html", "sandboxed-grid.html"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

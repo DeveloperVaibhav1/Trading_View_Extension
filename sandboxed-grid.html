@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NSE Grid - Fixed</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0d1117; --surf: #161b27; --surf2: #1a2030;
+      --bdr: #21293a; --bdr2: #2d3a50; --blue: #2962ff;
+      --text: #c9d1d9; --muted: #8b949e; --faint: #3a4a60;
+      --hh: 46px; --tfh: 36px;
+    }
+    html, body {
+      width: 100%; height: 100%; background: var(--bg);
+      color: var(--text); font-family: 'Segoe UI', sans-serif; overflow: hidden;
+    }
+    .app { display: flex; flex-direction: column; width: 100vw; height: 100vh; }
+    .hdr {
+      height: var(--hh); background: var(--surf); border-bottom: 1px solid var(--bdr);
+      display: flex; align-items: center; padding: 0 12px; gap: 8px;
+    }
+    .brand-name { font-weight: 700; color: var(--blue); letter-spacing: 1px; }
+    .lyt-grp { display: flex; gap: 4px; }
+    .lyt-btn {
+      background: transparent; border: 1px solid var(--bdr2); border-radius: 4px;
+      color: var(--muted); padding: 4px 10px; font-size: 11px; cursor: pointer;
+    }
+    .lyt-btn.active { border-color: var(--blue); color: var(--blue); background: rgba(41,98,255,0.1); }
+    .grid { flex: 1; display: grid; gap: 0px; background: var(--bdr); }
+    .grid[data-layout="2"] { grid-template-columns: 1fr 1fr; }
+    .pane { position: relative; background: var(--bg); display: flex; flex-direction: column; }
+    .chart-div { flex: 1; width: 100%; height: 100%; }
+    .loader {
+      position: absolute; inset: 0; display: flex; align-items: center;
+      justify-content: center; background: var(--bg); z-index: 5;
+    }
+    .gone { display: none; }
+
+
+.pane-shield {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 26px; 
+    background: var(--bg); 
+    z-index: 20; 
+    pointer-events: none; 
+    border-top: 1px solid var(--bdr);
+}
+  </style>
+</head>
+<body>
+<div class="app">
+  <header class="hdr">
+    <span class="brand-name">CRYPTO·GRID</span>
+    <div class="lyt-grp">
+      <button class="lyt-btn active" data-l="2">2-Split</button>
+      <button class="lyt-btn" data-l="3">3-Pane</button>
+      <button class="lyt-btn" data-l="4">4-Grid</button>
+    </div>
+    <button style="margin-left:auto; padding: 4px 10px;" onclick="location.reload()">Refresh All</button>
+  </header>
+
+  <div class="grid" data-layout="2" id="grid">
+    <div class="pane" data-idx="0"><div class="loader" id="ld0">Loading...</div><div class="chart-div" id="tv0"></div></div>
+    <div class="pane" data-idx="1"><div class="loader" id="ld1">Loading...</div><div class="chart-div" id="tv1"></div></div>
+    <div class="pane" data-idx="2" style="display:none"><div class="loader" id="ld2">Loading...</div><div class="chart-div" id="tv2"></div></div>
+    <div class="pane" data-idx="3" style="display:none"><div class="loader" id="ld3">Loading...</div><div class="chart-div" id="tv3"></div></div>
+  </div>
+</div>
+
+<script type="text/javascript" src="js/tv.js"></script>
+<script>
+'use strict';
+
+const SYMS = ['BINANCE:BTCUSDT', 'BINANCE:ETHUSDT', 'BINANCE:SOLUSDT', 'BINANCE:BNBUSDT'];
+let curTF = '15';
+let visible = [0, 1];
+const PS = { 0: { w: null }, 1: { w: null }, 2: { w: null }, 3: { w: null } };
+
+function build(idx, sym, tf) {
+  const cDiv = document.getElementById('tv' + idx);
+  const ld   = document.getElementById('ld' + idx);
+  if (!cDiv) return;
+
+  if (ld) ld.classList.remove('gone');
+  PS[idx].ready = false;
+
+  if (PS[idx].w) { try { PS[idx].w.remove(); } catch(_){} PS[idx].w = null; }
+  cDiv.innerHTML = '';
+
+  const inner = document.createElement('div');
+  inner.id = 'tvi' + idx;
+  inner.style.cssText = 'width:100%;height:100%;';
+  cDiv.appendChild(inner);
+
+  const w = new TradingView.widget({
+    autosize: true,
+    symbol: sym,
+    interval: String(tf),
+    timezone: 'Asia/Kolkata',
+    theme: 'dark',
+    style: '1',
+    locale: 'en',
+    toolbar_bg: '#0d1117',
+    enable_publishing: false,
+    hide_side_toolbar: false,
+    container_id: 'tvi' + idx,
+    disabled_features: ["show_watermark", "header_widgetdom_nodes"],
+    overrides: {
+    'paneProperties.legend_watermark_opacity': 0, 
+    'paneProperties.background': '#0d1117',
+    'paneProperties.backgroundType': 'solid',
+    }
+  });
+
+  PS[idx].w = w;
+
+  const checkIframe = setInterval(() => {
+    const iframe = inner.querySelector('iframe');
+    if (iframe) {
+      clearInterval(checkIframe);
+      
+      iframe.addEventListener('load', () => {
+        PS[idx].ready = true;
+        if (ld) ld.classList.add('gone');
+        
+        try {
+          const style = document.createElement('style');
+          style.innerHTML = `
+            div[class*="footer-"], 
+            div[class*="branding-"], 
+            #branding-links, 
+            .tv-embed-widget-wrapper__footer { 
+                display: none !important; 
+                height: 0 !important; 
+            }
+            .charts-popup-widget-container, 
+            [class*="watermark-"] { 
+                display: none !important; 
+            }
+          `;
+          iframe.contentDocument.head.appendChild(style);
+        } catch (e) {
+          setInterval(() => {
+            const doc = iframe.contentDocument || iframe.contentWindow.document;
+            const logo = doc.querySelector('.tv-embed-widget-wrapper__footer') || 
+                         doc.querySelector('[class*="branding-"]');
+            if (logo) logo.style.display = 'none';
+          }, 100);
+        }
+
+        enableTF();
+        setBadge('ready', 'Charts Cleaned');
+      });
+    }
+  }, 50);
+}
+function setLayout(n) {
+  visible = Array.from({length: n}, (_,i) => i);
+  document.getElementById('grid').dataset.layout = n;
+  for (let i = 0; i < 4; i++) {
+    const pane = document.querySelector('.pane[data-idx="' + i + '"]');
+    if (i < n) {
+      pane.style.display = 'flex';
+      build(i, SYMS[i], curTF);
+    } else {
+      pane.style.display = 'none';
+      if (PS[i].w) { PS[i].w.remove(); PS[i].w = null; }
+    }
+  }
+}
+
+document.querySelectorAll('.lyt-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.lyt-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    setLayout(Number(btn.dataset.l));
+  });
+});
+
+setTimeout(() => { setLayout(2); }, 500);
+</script>
+
+
+<script src="js/watermark-remover.js"></script>
+</body>
+</html>
